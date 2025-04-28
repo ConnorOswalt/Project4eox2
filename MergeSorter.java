@@ -74,8 +74,8 @@ public class MergeSorter implements Runnable {
       int i2 = mid + 1;
       int j = 0;
 
-      // As long as neither i1 nor i2 past the end, move
-      // the smaller element into b
+      // As long as neither i1 nor i2 is past the end, move
+      // the smaller element into tempArray
       while (i1 <= mid && i2 <= to) {
          if (comp.compare(givenArray[i1], givenArray[i2]) < 0) {
             tempArray[j] = givenArray[i1];
