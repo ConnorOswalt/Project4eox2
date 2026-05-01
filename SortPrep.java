@@ -85,11 +85,21 @@ public class SortPrep {
       }
 
       try {
-         for (Thread t : threads)
-            t.join();
-      } catch (InterruptedException e) {
-         System.out.println("Warning: Could not join at least one thread: " + e);
+         // No-op in try; ensure finally executes to wait for threads and merge
       } finally {
+         // Wait for all started threads to finish using join(), retrying if interrupted
+         for (Thread t : threads) {
+            while (true) {
+               try {
+                  t.join();
+                  break;
+               } catch (InterruptedException ie) {
+                  System.out.println("Interrupted while joining " + t.getName() + ": " + ie);
+                  // retry joining until the thread finishes
+               }
+            }
+         }
+
          // Merge adjacent non-empty ranges until we have one final range
          while (ranges.size() > 1) {
             int[] left = ranges.get(0);
