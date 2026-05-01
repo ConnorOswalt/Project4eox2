@@ -61,57 +61,51 @@ public class SortPrep {
       int q = n / 4;
       int rem = n % 4;
 
-      int s0 = 0;
-      int e0 = s0 + q - 1 + (rem > 0 ? 1 : 0);
-      int s1 = e0 + 1;
-      int e1 = s1 + q - 1 + (rem > 1 ? 1 : 0);
-      int s2 = e1 + 1;
-      int e2 = s2 + q - 1 + (rem > 2 ? 1 : 0);
-      int s3 = e2 + 1;
-      int e3 = n - 1;
+      int[] start = new int[4];
+      int[] end = new int[4];
+      int idx = 0;
+      for (int i = 0; i < 4; i++) {
+         int size = q + (i < rem ? 1 : 0);
+         start[i] = idx;
+         end[i] = idx + size - 1;
+         idx += size;
+      }
 
-      Runnable r1 = new MergeSorter(values, s0, e0, comp);
-      Runnable r2 = new MergeSorter(values, s1, e1, comp);
-      Runnable r3 = new MergeSorter(values, s2, e2, comp);
-      Runnable r4 = new MergeSorter(values, s3, e3, comp);
+      java.util.List<Thread> threads = new java.util.ArrayList<>();
+      java.util.List<int[]> ranges = new java.util.ArrayList<>();
+      String[] names = new String[] { "1st Quarter", "2nd Quarter", "3rd Quarter", "4th Quarter" };
+      for (int i = 0; i < 4; i++) {
+         if (start[i] <= end[i]) {
+            Runnable r = new MergeSorter(values, start[i], end[i], comp);
+            Thread t = new Thread(r, names[i]);
+            threads.add(t);
+            ranges.add(new int[] { start[i], end[i] });
+            t.start();
+         }
+      }
 
-      Thread t1 = new Thread(r1, "1st Quarter");
-      Thread t2 = new Thread(r2, "2nd Quarter");
-      Thread t3 = new Thread(r3, "3rd Quarter");
-      Thread t4 = new Thread(r4, "4th Quarter");
-
-      t1.start();
-      t2.start();
-      t3.start();
-      t4.start();
       try {
-         t1.join();
-         t2.join();
-         t3.join();
-         t4.join();
+         for (Thread t : threads)
+            t.join();
       } catch (InterruptedException e) {
          System.out.println("Warning: Could not join at least one thread: " + e);
       } finally {
-         // Merge first two quarters into first half
-         MergeSorter.merge(values, s0, e0, e1, comp);
-         panel.setValues(values, null, null);
-         try {
-            Thread.sleep(DELAY);
-         } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
+         // Merge adjacent non-empty ranges until we have one final range
+         while (ranges.size() > 1) {
+            int[] left = ranges.get(0);
+            int[] right = ranges.get(1);
+            MergeSorter.merge(values, left[0], left[1], right[1], comp);
+            // update merged range
+            left[1] = right[1];
+            ranges.remove(1);
+            panel.setValues(values, null, null);
+            try {
+               Thread.sleep(DELAY);
+            } catch (InterruptedException ie) {
+               Thread.currentThread().interrupt();
+            }
          }
-
-         // Merge last two quarters into second half
-         MergeSorter.merge(values, s2, e2, e3, comp);
-         panel.setValues(values, null, null);
-         try {
-            Thread.sleep(DELAY);
-         } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-         }
-
-         // Merge the two halves into a single sorted array
-         MergeSorter.merge(values, s0, e1, e3, comp);
+         // Final draw with no marked elements
          panel.setValues(values, null, null);
       }
    }
